@@ -724,3 +724,9 @@ input, select, textarea {
         transform: none;
     }
 }
+
+/* Contact details on the /trial pages */
+.trial-contact-lines { display: grid; gap: 12px; margin: 12px 0; }
+.trial-contact-lines > div { display: grid; gap: 2px; }
+.trial-contact-label { font-size: 12px; text-transform: uppercase; letter-spacing: .04em; opacity: .7; }
+.trial-contact-big { font-size: 22px; font-weight: 600; word-break: break-all; }

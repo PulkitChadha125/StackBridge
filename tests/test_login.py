@@ -29,7 +29,9 @@ def setup_password(local):
 
 def test_first_password_can_only_be_created_locally(local, remote):
     assert remote.get("/v1/session").json() == {"licensed": False, "passwordSet": False, "loggedIn": False,
-                                                "setupAllowedHere": False}
+                                                "setupAllowedHere": False,
+                                                "contact": {"email": "hello@thinkstak.com", "phone": "+91 82733 66104",
+                                                            "whatsappUrl": "https://wa.me/918273366104"}}
     res = remote.post("/v1/session/setup", json={"password": PASSWORD}, headers=UI)
     assert res.status_code == 403 and res.json()["error"]["code"] == "SETUP_LOCAL_ONLY"
 
@@ -39,7 +41,9 @@ def test_first_password_can_only_be_created_locally(local, remote):
 
     assert local.get("/v1/session").json()["setupAllowedHere"] is True
     setup_password(local)
-    assert local.get("/v1/session").json() == {"licensed": False, "passwordSet": True, "loggedIn": True, "setupAllowedHere": True}
+    session = local.get("/v1/session").json()
+    assert session.pop("contact")["phone"] == "+91 82733 66104"
+    assert session == {"licensed": False, "passwordSet": True, "loggedIn": True, "setupAllowedHere": True}
 
     again = local.post("/v1/session/setup", json={"password": "another password"}, headers=UI)
     assert again.status_code == 409

@@ -45,7 +45,19 @@ def _admin_public_fields(admin: dict) -> dict:
         # None = unlimited. Older apps ignore the field.
         "max_client_accounts": admin["max_client_accounts"],
         "must_change_password": bool(admin["must_change_password"]),
+        # The app's skippable "connect on WhatsApp" pop-up. Older apps ignore these.
+        "phone_verified": bool(admin.get("phone_verified_at")),
+        "phone_sent": bool(admin.get("phone_sent_at")),
+        "is_trial": admin.get("signup_source") == "trial_signup",
+        "phone_bonus_days": _phone_bonus_days(admin),
     }
+
+
+def _phone_bonus_days(admin: dict) -> int:
+    """Extra trial days still on offer for verifying a WhatsApp number (trials only, once)."""
+    if admin.get("signup_source") != "trial_signup" or admin.get("phone_bonus_at"):
+        return 0
+    return max(config.PHONE_TRIAL_BONUS_DAYS, 0)
 
 
 def _license_valid(admin: dict) -> bool:
@@ -209,6 +221,21 @@ def refresh():
         }
     )
     return jsonify(payload), 200
+
+
+@auth_api_bp.post("/phone-sent")
+def phone_sent():
+    """The Admin pressed "I've sent it" in the app's WhatsApp pop-up. The number itself is
+    never sent by the app: the SuperAdmin reads it from the WhatsApp message and enters it
+    in the panel, so it is always a real number that really messaged us."""
+    data = request.get_json(silent=True) or {}
+    conn = db.get_db()
+    admin, _device, error = resolve_session(conn, (data.get("token") or "").strip())
+    if error:
+        return error
+    if not admin.get("phone_sent_at"):
+        admin = repo.update_admin(conn, admin["id"], phone_sent_at=repo.now_iso())
+    return jsonify(_admin_public_fields(admin)), 200
 
 
 def _current_session_id(conn, token: str) -> str:

@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import functools
 import re
-from datetime import date, datetime, timezone
+from datetime import date, datetime, timedelta, timezone
 from urllib.parse import urlparse
 
 from flask import (
@@ -378,6 +378,7 @@ def admin_detail(admin_id: str):
         log_requests=[log_requests.to_public(item) for item in log_requests.list_recent(conn, admin_id)],
         log_max_days=log_requests.MAX_RANGE_DAYS,
         today=date.today().isoformat(),
+        phone_bonus_days=config.PHONE_TRIAL_BONUS_DAYS,
     )
 
 
@@ -422,6 +423,54 @@ def edit_admin(admin_id: str):
     repositories.update_admin(conn, admin_id, **fields)
     flash("Admin updated.", "success")
     return redirect(url_for("superadmin_web.admin_detail", admin_id=admin_id))
+
+
+@superadmin_bp.route("/admins/<admin_id>/phone", methods=["POST"])
+@login_required
+def admin_phone(admin_id: str):
+    """The WhatsApp number of an Admin, from the message they sent through the app's pop-up.
+
+    save:   store the number as verified (it came from a real WhatsApp chat) and, for a
+            trial that hasn't had it yet, add the promised extra trial days.
+    remove: forget the number (privacy request), so the app may ask again.
+    """
+    conn = db.get_db()
+    admin = repositories.get_admin(conn, admin_id)
+    if admin is None:
+        flash("Admin not found.", "error")
+        return redirect(url_for("superadmin_web.dashboard"))
+    back = redirect(url_for("superadmin_web.admin_detail", admin_id=admin_id))
+    action = request.form.get("action")
+
+    if action == "remove":
+        repositories.update_admin(conn, admin_id, phone=None, phone_verified_at=None, phone_sent_at=None)
+        flash("WhatsApp number removed.", "success")
+        return back
+    if action != "save":
+        flash("Unknown action.", "error")
+        return back
+
+    phone = repositories.normalize_phone(request.form.get("phone") or "")
+    if phone is None:
+        flash("Enter the full number with country code, e.g. +91 98765 43210 - not saved.", "error")
+        return back
+    other = repositories.get_admin_by_phone(conn, phone)
+    if other is not None and other["id"] != admin_id:
+        flash(f"That number already belongs to '{other['name']}' ({other['username']}) - not saved.", "error")
+        return back
+
+    fields = {"phone": phone, "phone_verified_at": admin.get("phone_verified_at") or repositories.now_iso()}
+    message = f"WhatsApp number {phone} saved as verified."
+    bonus = config.PHONE_TRIAL_BONUS_DAYS
+    if (request.form.get("give_bonus") and bonus > 0 and admin.get("signup_source") == "trial_signup"
+            and not admin.get("phone_bonus_at")):
+        start = max(date.fromisoformat(admin["expiry_date"][:10]), date.today())
+        fields["expiry_date"] = (start + timedelta(days=bonus)).isoformat()
+        fields["phone_bonus_at"] = repositories.now_iso()
+        message += f" Trial extended by {bonus} days to {fields['expiry_date']}."
+    repositories.update_admin(conn, admin_id, **fields)
+    flash(message, "success")
+    return back
 
 
 @superadmin_bp.route("/admins/<admin_id>/delete", methods=["POST"])

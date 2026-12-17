@@ -1,0 +1,20 @@
+{# Contact details on every /trial page. Changed in Settings -> Support contact. #}
+{% if contact and (contact.email or contact.whatsapp_url) %}
+<div class="card card-narrow trial-contact">
+    <h3>Questions? Talk to us</h3>
+    <p class="muted section-note">Help with setup, MT5 accounts or pricing &mdash; we usually reply within a few hours.</p>
+    <div class="trial-contact-lines">
+        {% if contact.email %}
+        <div><span class="trial-contact-label">Email</span>
+            <a class="trial-contact-big" href="mailto:{{ contact.email }}">{{ contact.email }}</a></div>
+        {% endif %}
+        {% if contact.phone %}
+        <div><span class="trial-contact-label">Phone / WhatsApp</span>
+            <a class="trial-contact-big" href="{{ contact.whatsapp_url }}" target="_blank" rel="noopener">{{ contact.phone }}</a></div>
+        {% endif %}
+    </div>
+    {% if contact.whatsapp_url %}
+    <p class="section-note"><a href="{{ contact.whatsapp_url }}" target="_blank" rel="noopener"><button type="button" class="btn-success">Chat on WhatsApp</button></a></p>
+    {% endif %}
+</div>
+{% endif %}

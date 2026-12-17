@@ -28,6 +28,9 @@ from .db import LOG_KEEP, Database
 from .errors import ApiError, RateLimiter
 from .licensing import LicenseError, Licensing, paths as licence_paths
 from .licensing.client import Transport
+from .licensing.contact import (contact_out, display_phone, phone_message, qr_svg, whatsapp_digits,
+                                whatsapp_link)
+from .licensing.service import DEFAULT_SUPPORT
 from .models import (AccountIn, AccountPatch, CopierIn, ForgotIn, LoginIn, PasswordChangeIn, PasswordSetupIn,
                      PreferencesIn)
 from .terminals import find_terminals
@@ -348,9 +351,11 @@ def create_app(settings: Settings | None = None, licence: LicenceOptions | None 
         if licensing is not None:
             build = licence_paths.build_settings()
             return {"licensed": True, "loggedIn": signed_in(request), "licence": licensing.status(),
-                    "builtFor": build.get("admin_name"), "username": build.get("admin_username")}
+                    "builtFor": build.get("admin_name"), "username": build.get("admin_username"),
+                    "contact": contact_out(licensing.support())}
         return {
             "licensed": False,
+            "contact": contact_out(DEFAULT_SUPPORT),
             "passwordSet": db.get_state(PASSWORD_KEY) is not None,
             "loggedIn": signed_in(request),
             "setupAllowedHere": is_local_request(request),
@@ -503,6 +508,39 @@ def create_app(settings: Settings | None = None, licence: LicenceOptions | None 
         if refresh:
             licensing.check()
         return {"licensed": True, **licence_out(core())}
+
+    # ---- "connect on WhatsApp" pop-up (skippable; see licensing/contact.py) ----
+
+    def need_licensing():
+        if licensing is None:
+            raise ApiError(404, "NOT_LICENSED", "only available in the licensed StakBridge")
+
+    @v1.get("/license/phone")
+    def phone_prompt():
+        need_licensing()
+        status = licensing.status()
+        digits = whatsapp_digits(licensing.support().get("whatsapp_url"))
+        if digits is None:
+            raise ApiError(409, "NO_WHATSAPP", "no WhatsApp number is set for support")
+        link = whatsapp_link(digits, phone_message(status.get("username")))
+        return {"link": link, "qrSvg": qr_svg(link), "to": display_phone(digits),
+                "bonusDays": status["phoneBonusDays"] if status["isTrial"] else 0, "contact": status["contact"]}
+
+    @v1.post("/license/phone/sent")
+    def phone_sent(request: Request):
+        need_licensing()
+        check_header(request)
+        try:
+            return licensing.mark_phone_sent()
+        except LicenseError as exc:
+            raise licence_error(exc) from None
+
+    @v1.post("/license/phone/later")
+    def phone_later(request: Request):
+        need_licensing()
+        check_header(request)
+        licensing.phone_later = True
+        return {"askPhone": False}
 
     # ---- stop all ----
 

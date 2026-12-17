@@ -46,6 +46,17 @@ from .superadmin_web import delivery_server_url
 
 trial_signup_bp = Blueprint("trial_signup", __name__, url_prefix="/trial")
 
+
+@trial_signup_bp.context_processor
+def _contact_details():
+    """Every /trial page shows how to reach us (templates/_trial_contact.html)."""
+    from .client_usage_api import support_contact_display
+
+    try:
+        return {"contact": support_contact_display(db.get_db())}
+    except sqlite3.Error:
+        return {"contact": {"email": config.SUPPORT_EMAIL, "whatsapp_url": config.SUPPORT_WHATSAPP_URL, "phone": None}}
+
 logger = logging.getLogger(__name__)
 
 _USERNAME_SANITIZE_RE = re.compile(r"[^a-z0-9_.-]+")

@@ -11,6 +11,8 @@ refused.
 
 from __future__ import annotations
 
+import re
+
 from flask import Blueprint, jsonify, request
 
 from . import config, db, repositories as repo
@@ -28,6 +30,18 @@ def support_contact(conn) -> dict[str, str]:
         "whatsapp_url": repo.get_setting(conn, repo.SETTING_SUPPORT_WHATSAPP_URL)
         or config.SUPPORT_WHATSAPP_URL,
     }
+
+
+def support_contact_display(conn) -> dict[str, str | None]:
+    """The same details for web pages (the /trial pages): email, WhatsApp link and the phone written out."""
+    contact = support_contact(conn)
+    found = re.search(r"(?:wa\.me/|[?&]phone=)\+?(\d{6,15})", contact["whatsapp_url"] or "")
+    digits = found.group(1) if found else None
+    if digits and digits.startswith("91") and len(digits) == 12:
+        phone = f"+91 {digits[2:7]} {digits[7:]}"
+    else:
+        phone = f"+{digits}" if digits else None
+    return {"email": contact["email"] or None, "whatsapp_url": contact["whatsapp_url"] or None, "phone": phone}
 
 
 def usage_fields(conn, admin: dict) -> dict:

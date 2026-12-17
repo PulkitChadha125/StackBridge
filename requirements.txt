@@ -4,6 +4,7 @@ uvicorn>=0.29           # web server that runs the FastAPI app
 pydantic>=2.6           # request/response validation (installed with FastAPI, pinned here for clarity)
 cryptography>=42        # encrypts broker passwords in the database; checks the signed offline licence
 requests>=2.31          # talks to the licence server
+segno>=1.5              # QR code in the "Get help on WhatsApp" pop-up (pure Python)
 MetaTrader5>=5.0.45; sys_platform == "win32"   # official MT5 Python bridge (Windows only)
 pywin32; sys_platform == "win32"               # keeps the licence sign-in encrypted for this Windows user (DPAPI)
 pywebview>=5; sys_platform == "win32"          # the desktop window of StakBridge.exe

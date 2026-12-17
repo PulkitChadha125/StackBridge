@@ -53,6 +53,47 @@
 </div>
 
 <div class="card">
+    <h3>WhatsApp Number</h3>
+    {% if admin.phone %}
+    <p class="section-note">
+        <strong>{{ admin.phone }}</strong> &mdash; verified {{ admin.phone_verified_at | ago }}
+        <a class="button" href="https://wa.me/{{ admin.phone[1:] }}" target="_blank" rel="noopener">Chat on WhatsApp</a>
+    </p>
+    {% elif admin.phone_sent_at %}
+    <p class="section-note">They pressed <strong>"I've sent it"</strong> in the app {{ admin.phone_sent_at | ago }}.
+        Find their WhatsApp message (it shows their username <strong>{{ admin.username }}</strong>) and enter the number it came from below.</p>
+    {% else %}
+    <p class="muted section-note">No number yet. The app asks them (skippable) to send a WhatsApp message each time they open it.</p>
+    {% endif %}
+    <form method="post" action="{{ url_for('superadmin_web.admin_phone', admin_id=admin.id) }}">
+        <input type="hidden" name="action" value="save" />
+        <label>
+            Number the WhatsApp message came from (with country code)
+            <input type="tel" name="phone" value="{{ admin.phone or '' }}" placeholder="+91 98765 43210" required />
+        </label>
+        {% if admin.signup_source == 'trial_signup' and phone_bonus_days > 0 %}
+            {% if admin.phone_bonus_at %}
+            <p class="muted section-note">The {{ phone_bonus_days }} extra trial days were already given.</p>
+            {% else %}
+            <label class="checkbox-row">
+                <input type="checkbox" name="give_bonus" value="1" checked />
+                Add the promised {{ phone_bonus_days }} extra trial days (once only)
+            </label>
+            {% endif %}
+        {% endif %}
+        <button type="submit">Save as verified</button>
+    </form>
+    {% if admin.phone or admin.phone_sent_at %}
+    <form method="post" action="{{ url_for('superadmin_web.admin_phone', admin_id=admin.id) }}"
+          onsubmit="return confirm('Remove this WhatsApp number? Their app will ask again next time it opens.');">
+        <input type="hidden" name="action" value="remove" />
+        <button type="submit" class="btn-secondary">Remove number</button>
+    </form>
+    {% endif %}
+    <p class="muted section-note">Only used to help this customer. Remove it if they ask you to.</p>
+</div>
+
+<div class="card">
     <h3>Account Actions</h3>
     <div class="header-actions">
         {% if admin.status == 'active' %}

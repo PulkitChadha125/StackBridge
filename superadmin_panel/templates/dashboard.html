@@ -12,6 +12,7 @@
             <th>Name</th>
             <th>Username</th>
             <th>Email</th>
+            <th>WhatsApp</th>
             <th>Status</th>
             <th>Expiry</th>
             <th>Allowed Installs</th>
@@ -28,6 +29,7 @@
             <td>{{ admin.name }}</td>
             <td>{{ admin.username }}</td>
             <td>{{ admin.email or "&mdash;" | safe }}</td>
+            <td>{% if admin.phone %}<a href="https://wa.me/{{ admin.phone[1:] }}" target="_blank" rel="noopener">{{ admin.phone }}</a>{% elif admin.phone_sent_at %}<span title="Pressed &quot;I've sent it&quot; in the app: look for their message">sent?</span>{% else %}&mdash;{% endif %}</td>
             <td><span class="status-badge status-{{ admin.status }}">{{ admin.status }}</span></td>
             <td>{{ admin.expiry_date }}</td>
             <td>{{ admin.allowed_installations }}</td>
@@ -36,7 +38,7 @@
             <td title="{{ t.received_at[:19] if t else '' }}">{{ t.received_at | ago if t else "Never" }}{% if t %} ({{ t.copier_status }}){% endif %}</td>
         </tr>
         {% else %}
-        <tr class="empty-row"><td colspan="9">No Admins yet - click "Create Admin" to add your first customer.</td></tr>
+        <tr class="empty-row"><td colspan="10">No Admins yet - click "Create Admin" to add your first customer.</td></tr>
         {% endfor %}
     </tbody>
 </table>

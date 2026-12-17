@@ -9,6 +9,7 @@ and committing/closing it.
 from __future__ import annotations
 
 import json
+import re
 import sqlite3
 import uuid
 from datetime import datetime, timedelta, timezone
@@ -105,7 +106,36 @@ _UPDATABLE_ADMIN_FIELDS = {
     "notes",
     "email",
     "last_expiry_reminder_sent_for",
+    "phone",
+    "phone_verified_at",
+    "phone_sent_at",
+    "phone_bonus_at",
 }
+
+
+def normalize_phone(raw: str) -> str | None:
+    """'+91 82733 66104', '918273366104', '+91-8273-366104' -> '+918273366104'.
+    None when it can't be a full international number (8-15 digits, E.164).
+    A leading 00 is the same as +. The country code must be included."""
+    text = (raw or "").strip()
+    if not re.fullmatch(r"\+?[0-9 ()\-.]+", text):
+        return None
+    digits = re.sub(r"[^0-9]", "", text)
+    international = text.startswith("+") or digits.startswith("00")
+    if digits.startswith("00"):
+        digits = digits[2:]
+    # 10 digits or fewer without + or 00 is almost always a local number missing its country code
+    # (e.g. an Indian 98765 43210), so it is refused rather than read as a foreign number.
+    if not international and len(digits) <= 10:
+        return None
+    if not 8 <= len(digits) <= 15 or digits.startswith("0"):
+        return None
+    return "+" + digits
+
+
+def get_admin_by_phone(conn: sqlite3.Connection, phone: str) -> dict[str, Any] | None:
+    row = conn.execute("SELECT * FROM admins WHERE phone = ? ORDER BY created_at ASC LIMIT 1", (phone,)).fetchone()
+    return _row_to_dict(row)
 
 
 def update_admin(conn: sqlite3.Connection, admin_id: str, **fields: Any) -> dict[str, Any] | None:

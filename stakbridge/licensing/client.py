@@ -77,6 +77,9 @@ class LicenseClient:
         return self._post("/api/auth/forgot-password/reset", {"email": email, "reset_token": reset_token,
                                                               "new_password": new, "confirm_password": confirm})
 
+    def phone_sent(self, token: str) -> dict:
+        return self._post("/api/auth/phone-sent", {"token": token})
+
     def reserve_clients(self, token: str, count: int) -> dict:
         return self._post("/api/clients/reserve", {"token": token, "client_count": count})
 

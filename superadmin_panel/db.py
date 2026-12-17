@@ -32,7 +32,15 @@ CREATE TABLE IF NOT EXISTS admins (
     notes TEXT,
     email TEXT,
     last_expiry_reminder_sent_for TEXT,
-    signup_source TEXT
+    signup_source TEXT,
+    -- WhatsApp number, typed in by the SuperAdmin from the message the Admin
+    -- sent (the app's phone pop-up). NULL until then.
+    phone TEXT,
+    phone_verified_at TEXT,
+    -- When the Admin pressed "I've sent it" in the app's phone pop-up.
+    phone_sent_at TEXT,
+    -- When the extra trial days for verifying were given (only ever once).
+    phone_bonus_at TEXT
 );
 
 CREATE TABLE IF NOT EXISTS devices (
@@ -227,6 +235,9 @@ def _migrate_admins_columns(conn: sqlite3.Connection) -> None:
         # The DEFAULT fills every existing row, so Admins created before
         # client limits existed start at 5.
         conn.execute("ALTER TABLE admins ADD COLUMN max_client_accounts INTEGER DEFAULT 5")
+    for column in ("phone", "phone_verified_at", "phone_sent_at", "phone_bonus_at"):
+        if column not in existing:
+            conn.execute(f"ALTER TABLE admins ADD COLUMN {column} TEXT")
     conn.commit()
 
 

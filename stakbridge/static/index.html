@@ -9,7 +9,7 @@
     try { const t = localStorage.getItem("stakbridge-theme"); if (t === "light" || t === "dark") document.documentElement.dataset.theme = t; } catch {}
   </script>
   <link rel="icon" href="icon.png">
-  <link rel="stylesheet" href="style.css?v=12">
+  <link rel="stylesheet" href="style.css?v=13">
 </head>
 <body>
   <header>
@@ -38,6 +38,7 @@
         </button>
       </div>
       <span id="licence-badge" class="licence-badge" hidden></span>
+      <button type="button" id="contact-btn" class="contact-btn">Contact us</button>
       <span id="kill-banner" hidden>Trading stopped</span>
       <button id="kill-btn" class="danger" hidden>Stop all</button>
       <button id="password-btn" class="link" hidden>Change password</button>
@@ -191,12 +192,50 @@
     </div>
   </div>
 
+  <!-- "Contact us": always reachable from the header, also before signing in -->
+  <div id="contact-modal" class="modal" hidden>
+    <div class="modal-box contact-box" role="dialog" aria-modal="true" aria-labelledby="contact-title">
+      <button type="button" class="modal-close" data-contact-close aria-label="Close">×</button>
+      <h2 id="contact-title">Contact us</h2>
+      <p class="hint">Questions, help with setup, or a licence: we usually answer within a few hours.</p>
+      <div class="contact-lines">
+        <div id="contact-email-line"><span class="contact-label">Email</span><a id="contact-email" class="contact-big" target="_blank" rel="noopener"></a></div>
+        <div id="contact-phone-line"><span class="contact-label">Phone / WhatsApp</span><a id="contact-phone" class="contact-big" target="_blank" rel="noopener"></a></div>
+      </div>
+      <p class="contact-actions"><a id="contact-whatsapp" class="button primary" target="_blank" rel="noopener">Chat on WhatsApp</a>
+        <a id="contact-mail" class="button" target="_blank" rel="noopener">Send an email</a></p>
+    </div>
+  </div>
+
+  <!-- Skippable: connect on WhatsApp. The number comes from the WhatsApp message itself, never typed here. -->
+  <div id="phone-modal" class="modal" hidden>
+    <div class="modal-box phone-box" role="dialog" aria-modal="true" aria-labelledby="phone-title">
+      <button type="button" class="modal-close" data-phone-later aria-label="Later">×</button>
+      <h2 id="phone-title">Get help on WhatsApp</h2>
+      <p>Send us one WhatsApp message so we can help you set up StakBridge and answer questions quickly.</p>
+      <p id="phone-bonus" class="phone-bonus" hidden></p>
+      <div class="phone-qr-row">
+        <div id="phone-qr" class="phone-qr" aria-label="QR code that opens WhatsApp"></div>
+        <ol class="phone-steps">
+          <li>Scan this code with your <b>phone's camera</b>.</li>
+          <li>WhatsApp opens with the message already written.</li>
+          <li>Press <b>Send</b>, then <b>I've sent it</b> below.</li>
+        </ol>
+      </div>
+      <p class="hint">No phone handy? <a id="phone-link" target="_blank" rel="noopener">Open WhatsApp on this computer</a> or message <b id="phone-to"></b>.</p>
+      <p class="hint">We only use your number to help you with StakBridge and your licence. We never share it, and you can ask us to delete it any time.</p>
+      <p class="phone-actions"><button type="button" class="primary" id="phone-sent">I've sent it</button>
+        <button type="button" data-phone-later>Later</button></p>
+      <p id="phone-error" class="error"></p>
+    </div>
+  </div>
+
   <p id="load-error" class="auth-card error" hidden>The page did not load properly. Press <b>Ctrl+F5</b> to reload it.
     If this stays, send a screenshot of the black StakBridge window.</p>
   <script>
     // If the page script fails while starting, say so instead of showing an empty page.
     window.addEventListener("error", () => { if (document.querySelector("#tabs")?.hidden && document.querySelector("#login")?.hidden) document.querySelector("#load-error").hidden = false; });
   </script>
-  <script src="app.js?v=11"></script>
+  <script src="app.js?v=12"></script>
 </body>
 </html>

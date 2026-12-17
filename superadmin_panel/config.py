@@ -50,6 +50,10 @@ DEFAULT_MAX_CLIENT_ACCOUNTS = 5
 SUPPORT_EMAIL = os.environ.get("SUPPORT_EMAIL", "hello@thinkstak.com")
 SUPPORT_WHATSAPP_URL = os.environ.get("SUPPORT_WHATSAPP_URL", "https://wa.me/918273366104")
 
+# Extra trial days given when the SuperAdmin marks a trial Admin's WhatsApp
+# number as verified (the app's phone pop-up promises them). 0 = no reward.
+PHONE_TRIAL_BONUS_DAYS = int(os.environ.get("PHONE_TRIAL_BONUS_DAYS", "3"))
+
 # Email verification code sent before a trial is created.
 TRIAL_CODE_TTL_SECONDS = int(os.environ.get("TRIAL_CODE_TTL_SECONDS", "600"))
 TRIAL_CODE_MAX_ATTEMPTS = int(os.environ.get("TRIAL_CODE_MAX_ATTEMPTS", "5"))

@@ -105,6 +105,7 @@ async function refresh(force = false) {
       licensed ? api("GET", "/license") : null,
     ]);
     state.licence = licence;
+    if (licence?.contact) setContact(licence.contact);
     state.newestErrorId = errors.logs[0]?.id ?? 0;
     if (state.tab === "log") state.logs = (await api("GET", `/logs?level=${state.logLevel}&limit=500`)).logs;
     if (state.tab === "trades") {
@@ -128,6 +129,7 @@ async function refresh(force = false) {
     && ((active.tagName === "INPUT" && active.type !== "checkbox") || active.tagName === "SELECT");
   if (!force && typing) return;
   render(!force);
+  maybeAskPhone();
 }
 
 async function loadPositions(accountId) {
@@ -188,6 +190,84 @@ function showLimitModal(details) {
 $("#limit-modal").addEventListener("click", (e) => {
   if (e.target.id === "limit-modal" || e.target.closest("[data-limit-close]")) $("#limit-modal").hidden = true;
 });
+// ---------- Contact us (header button, also before signing in) ----------
+
+let contact = { email: "hello@thinkstak.com", whatsappUrl: "https://wa.me/918273366104", phone: "+91 82733 66104" };
+
+function setContact(c) {
+  if (c && (c.email || c.whatsappUrl)) contact = c;
+}
+
+function openContact() {
+  const { email, whatsappUrl, phone } = contact;
+  $("#contact-email-line").hidden = !email;
+  $("#contact-email").textContent = email || "";
+  $("#contact-email").href = email ? `mailto:${email}` : "#";
+  $("#contact-mail").hidden = !email;
+  $("#contact-mail").href = email ? `mailto:${email}` : "#";
+  $("#contact-phone-line").hidden = !phone;
+  $("#contact-phone").textContent = phone || "";
+  $("#contact-phone").href = whatsappUrl || "#";
+  $("#contact-whatsapp").hidden = !whatsappUrl;
+  $("#contact-whatsapp").href = whatsappUrl || "#";
+  $("#contact-modal").hidden = false;
+}
+
+$("#contact-btn").addEventListener("click", openContact);
+$("#contact-modal").addEventListener("click", (e) => {
+  if (e.target.id === "contact-modal" || e.target.closest("[data-contact-close]")) $("#contact-modal").hidden = true;
+});
+
+// ---------- Get help on WhatsApp (skippable, asked each time StakBridge is opened until it is sent) ----------
+// The page never asks for a number: a QR code opens WhatsApp on the phone with a message to us, and the number
+// is read from that message. "Later" waits until StakBridge is opened again (remembered by StakBridge, not the page).
+
+let phoneAsked = false;  // once per page load at most
+
+async function maybeAskPhone() {
+  if (phoneAsked || !signedIn || !state.licence?.askPhone) return;
+  if ([...document.querySelectorAll(".modal")].some((m) => !m.hidden)) return;  // never on top of another pop-up
+  phoneAsked = true;
+  let data;
+  try { data = await api("GET", "/license/phone"); } catch { return; }
+  if (data.contact) setContact(data.contact);
+  $("#phone-qr").innerHTML = data.qrSvg || "";
+  $("#phone-qr").hidden = !data.qrSvg;
+  $("#phone-link").href = data.link;
+  $("#phone-to").textContent = data.to || "";
+  $("#phone-bonus").hidden = !data.bonusDays;
+  $("#phone-bonus").textContent = data.bonusDays ? `Bonus: we add ${data.bonusDays} extra days to your free trial once we get your message.` : "";
+  $("#phone-error").textContent = "";
+  $("#phone-modal").hidden = false;
+}
+
+async function phoneLater() {
+  $("#phone-modal").hidden = true;
+  if (state.licence) state.licence.askPhone = false;
+  await api("POST", "/license/phone/later").catch(() => {});
+}
+
+$("#phone-modal").addEventListener("click", (e) => {
+  if (e.target.id === "phone-modal" || e.target.closest("[data-phone-later]")) phoneLater();
+});
+document.addEventListener("keydown", (e) => {
+  if (e.key !== "Escape") return;
+  if (!$("#contact-modal").hidden) $("#contact-modal").hidden = true;
+  else if (!$("#phone-modal").hidden) phoneLater();
+});
+$("#phone-sent").addEventListener("click", async (e) => {
+  e.target.disabled = true;
+  try {
+    state.licence = { ...state.licence, ...(await api("POST", "/license/phone/sent")) };
+    $("#phone-modal").hidden = true;
+    flash("Thank you! We'll reply on WhatsApp soon.", true);
+  } catch (err) {
+    if (!(err instanceof Unauthorized)) $("#phone-error").textContent = err.message;
+  } finally {
+    e.target.disabled = false;
+  }
+});
+
 $("#licence-bar-check").addEventListener("click", () => act(async () => {
   state.licence = await api("GET", "/license?refresh=true");
   if (!state.licence.valid) throw new Error(state.licence.message || "The licence is still not active.");
@@ -1362,6 +1442,8 @@ function showScreen(screen) {
   if (!inApp) {
     $("#kill-banner").hidden = true; $("#stop-bar").hidden = true; $("#save-bar").hidden = true;
     $("#licence-badge").hidden = true; $("#licence-bar").hidden = true; $("#limit-modal").hidden = true;
+    $("#phone-modal").hidden = true;
+    phoneAsked = false;  // signing in again asks again
   }
 }
 
@@ -1530,6 +1612,7 @@ $("#forgot-reset-form").addEventListener("submit", async (e) => {
 async function start() {
   try {
     const session = await (await fetch("/v1/session", { credentials: "same-origin" })).json();
+    setContact(session.contact);
     if (session.licensed) {
       setUpLicensedSignIn(session);
       if (session.loggedIn && session.licence.mustChangePassword) showPasswordChange(true);

@@ -22,6 +22,7 @@ from typing import Callable
 
 from .. import logfiles
 from .client import LicenseClient, Transport
+from .contact import contact_out
 from .paths import admin_dir
 from .store import LicenseCache, SessionFile, device_fingerprint
 
@@ -46,7 +47,8 @@ UNREACHABLE = ("Can't reach the licence server right now, and adding client acco
 # Kept from the server's answers (and saved in session.bin, which only this Windows user can read).
 STATE_FIELDS = ("token", "admin_id", "device_id", "name", "username", "status", "expiry_date",
                 "allowed_installations", "max_client_accounts", "client_usage_total", "support_contact",
-                "must_change_password", "license_valid")
+                "must_change_password", "license_valid", "phone_verified", "phone_sent", "is_trial",
+                "phone_bonus_days")
 
 
 class LicenseError(Exception):
@@ -85,6 +87,8 @@ class Licensing:
         self._threads: list[threading.Thread] = []
         self.log_poll_seconds = LOG_POLL_SECONDS  # the server may ask for another pace
         self.last_check: dict = {"valid": False, "reason": "not_signed_in", "message": "Sign in to StakBridge."}
+        # "Later" in the WhatsApp pop-up: not asked again until StakBridge is opened again.
+        self.phone_later = False
 
     # ---- state ----
 
@@ -123,7 +127,35 @@ class Licensing:
             "name": state.get("name"), "username": state.get("username"), "expiryDate": state.get("expiry_date"),
             "status": state.get("status"), "mustChangePassword": self.must_change_password(),
             "server": self.server_url,
+            "phoneVerified": bool(state.get("phone_verified")), "phoneSent": bool(state.get("phone_sent")),
+            "isTrial": bool(state.get("is_trial")), "phoneBonusDays": state.get("phone_bonus_days") or 0,
+            "askPhone": self.ask_phone(), "contact": contact_out(self.support()),
         }
+
+    def support(self) -> dict:
+        return (self._state or {}).get("support_contact") or DEFAULT_SUPPORT
+
+    def ask_phone(self) -> bool:
+        """Show the skippable WhatsApp pop-up? Only when the licence server answered on this run (so a server
+        without this feature, or no internet, never shows it), the number isn't known or sent yet, and the
+        user hasn't pressed Later since StakBridge was opened."""
+        state = self._state or {}
+        return (self.signed_in and not self.session_ended and not self.must_change_password()
+                and self.last_check.get("reason") == "live" and state.get("phone_verified") is False
+                and not state.get("phone_sent") and not self.phone_later)
+
+    def mark_phone_sent(self) -> dict:
+        """The user pressed "I've sent it". The server only records that; the number comes from WhatsApp."""
+        token = self.token
+        if not token:
+            raise LicenseError(401, "not_signed_in", "Sign in to StakBridge.")
+        result = self.client.phone_sent(token)
+        if not result["ok"]:
+            raise _error(result)
+        self._remember(result["data"])
+        self._save()
+        log.warning("WhatsApp message to support marked as sent")
+        return self.status()
 
     def _remember(self, data: dict, *, replace: bool = False) -> None:
         with self._lock:
@@ -162,6 +194,7 @@ class Licensing:
             raise _error(result)
         data = result["data"]
         previous = self.admin_id
+        self.phone_later = False  # a fresh sign-in asks again
         self._remember(data, replace=True)
         self._state.setdefault("license_valid", True)
         self._keep_cache(data)
