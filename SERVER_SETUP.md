@@ -145,6 +145,8 @@ The package never contains the server's database, login or keys, so pasting it c
 
 ## Back up these regularly (together)
 
+Run `stop_server.bat` first and copy every `superadmin.db*` file: the newest changes can be in `superadmin.db-wal`.
+
 ```
 C:\StakBridgeServer\superadmin_panel\superadmin.db        all your customers and trials
 C:\StakBridgeServer\superadmin_panel\keys\                your licence signing keys

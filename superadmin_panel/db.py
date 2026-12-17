@@ -174,11 +174,27 @@ CREATE TABLE IF NOT EXISTS log_requests (
     size_bytes INTEGER
 );
 
+-- "Update all clients": how far each customer is with each version
+-- (see client_updates.py for the states).
+CREATE TABLE IF NOT EXISTS client_updates (
+    admin_id TEXT NOT NULL REFERENCES admins(id) ON DELETE CASCADE,
+    version TEXT NOT NULL,
+    state TEXT NOT NULL,
+    message TEXT,
+    changed_at TEXT NOT NULL,
+    emailed_at TEXT,
+    reminded_at TEXT,
+    PRIMARY KEY (admin_id, version)
+);
+
 CREATE INDEX IF NOT EXISTS idx_log_requests_device ON log_requests(device_id, status);
 CREATE INDEX IF NOT EXISTS idx_devices_admin ON devices(admin_id);
 CREATE INDEX IF NOT EXISTS idx_sessions_admin ON sessions(admin_id);
 CREATE INDEX IF NOT EXISTS idx_sessions_device ON sessions(device_id);
 """
+
+# How long a write waits for another one to finish before "database is locked".
+BUSY_TIMEOUT_SECONDS = 20
 
 _db_path_override: Path | None = None
 
@@ -203,7 +219,7 @@ def db_path() -> Path:
 def get_connection(path: Path | str | None = None) -> sqlite3.Connection:
     target = Path(path) if path is not None else db_path()
     target.parent.mkdir(parents=True, exist_ok=True)
-    conn = sqlite3.connect(str(target))
+    conn = sqlite3.connect(str(target), timeout=BUSY_TIMEOUT_SECONDS)
     conn.row_factory = sqlite3.Row
     conn.execute("PRAGMA foreign_keys = ON")
     return conn
@@ -212,9 +228,14 @@ def get_connection(path: Path | str | None = None) -> sqlite3.Connection:
 def init_db(path: Path | str | None = None) -> None:
     conn = get_connection(path)
     try:
+        # Reading never blocks writing and the other way round (many apps check in at the same time).
+        # Kept in the file itself, so once is enough. While the server runs, superadmin.db-wal belongs to
+        # the database: copy superadmin.db* together, with the server stopped (copy_server_data.bat does).
+        conn.execute("PRAGMA journal_mode = WAL")
         conn.executescript(SCHEMA)
         conn.commit()
         _migrate_admins_columns(conn)
+        _migrate_device_versions(conn)
         _purge_orphaned_trial_records(conn)
         _seed_client_usage_from_telemetry(conn)
     finally:
@@ -238,6 +259,16 @@ def _migrate_admins_columns(conn: sqlite3.Connection) -> None:
     for column in ("phone", "phone_verified_at", "phone_sent_at", "phone_bonus_at"):
         if column not in existing:
             conn.execute(f"ALTER TABLE admins ADD COLUMN {column} TEXT")
+    conn.commit()
+
+
+def _migrate_device_versions(conn: sqlite3.Connection) -> None:
+    """The app version per PC (telemetry only keeps each Admin's latest report)."""
+    existing = {row[1] for row in conn.execute("PRAGMA table_info(devices)").fetchall()}
+    if "app_version" not in existing:
+        conn.execute("ALTER TABLE devices ADD COLUMN app_version TEXT")
+        conn.execute("""UPDATE devices SET app_version =
+                        (SELECT t.app_version FROM telemetry t WHERE t.device_id = devices.id)""")
     conn.commit()
 
 

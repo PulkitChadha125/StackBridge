@@ -32,6 +32,7 @@ def create_app() -> Flask:
 
     from .auth_api import auth_api_bp
     from .client_usage_api import client_usage_api_bp
+    from .client_updates import client_updates_bp
     from .log_requests import log_request_api_bp
     from .superadmin_web import superadmin_bp
     from .telemetry_api import telemetry_api_bp
@@ -43,15 +44,17 @@ def create_app() -> Flask:
     app.register_blueprint(telemetry_api_bp)
     app.register_blueprint(log_request_api_bp)
     app.register_blueprint(trial_signup_bp)
+    app.register_blueprint(client_updates_bp)
 
     # Off unless explicitly enabled, so importing this module (tests, tooling)
     # never starts a thread that sends real email. Production WSGI servers -
     # waitress-serve superadmin_panel.app:app - never run the __main__ block
     # below, so this env var is how the reminder loop gets started there.
     if os.environ.get("EXPIRY_REMINDER_ENABLED", "").strip().lower() in ("1", "true", "yes"):
-        from . import expiry_reminder
+        from . import client_updates, expiry_reminder
 
         expiry_reminder.start_background_thread()
+        client_updates.start_background_thread()
 
     return app
 
@@ -59,9 +62,10 @@ def create_app() -> Flask:
 app = create_app()
 
 if __name__ == "__main__":
-    from . import expiry_reminder
+    from . import client_updates, expiry_reminder
 
     expiry_reminder.start_background_thread()
+    client_updates.start_background_thread()
 
     host = os.environ.get("SUPERADMIN_HOST", "127.0.0.1")
     port = int(os.environ.get("SUPERADMIN_PORT", "5070"))

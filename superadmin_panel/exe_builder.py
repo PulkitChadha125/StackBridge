@@ -252,6 +252,9 @@ def start_build(admin: dict[str, Any], server_url: str) -> BuildJob:
         started_at=datetime.now(timezone.utc).isoformat(),
     )
     with _jobs_lock:
+        # Only the newest finished job per customer is ever shown; each holds hundreds of log lines.
+        for old in [j for j in _jobs.values() if j.admin_id == job.admin_id and j.finished_at]:
+            del _jobs[old.id]
         _jobs[job.id] = job
 
     thread = threading.Thread(

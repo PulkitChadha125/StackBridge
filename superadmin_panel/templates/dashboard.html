@@ -1,6 +1,41 @@
 {% extends "base.html" %}
 {% block title %}Admins{% endblock %}
 {% block content %}
+{% set c = updates.counts %}
+<div class="card" id="updates-card" data-status-url="{{ url_for('superadmin_web.updates_status') }}">
+    <h3>Status &ndash; StakBridge {{ updates.version or "(version unknown)" }}</h3>
+    <div class="status-tiles">
+        <div><strong>{{ updates.active }}</strong><span>Active customers</span></div>
+        <div><strong data-count="updated">{{ c.updated }}</strong><span>Updated</span></div>
+        <div><strong data-count="emailed">{{ c.emailed }}</strong><span>Emailed, not updated yet</span></div>
+        <div><strong data-count="waiting">{{ c.waiting }}</strong><span>In queue</span></div>
+        <div><strong data-count="failed">{{ c.failed }}</strong><span>Failed</span></div>
+        <div><strong data-count="no_email">{{ c.no_email }}</strong><span>No email address</span></div>
+        <div><strong>{{ c.outdated + c.stopped }}</strong><span>Not emailed yet</span></div>
+    </div>
+    {% if updates.running %}
+    <p class="section-note">Updating clients<span id="updates-busy">{% if updates.busy_with %}: {{ updates.busy_with }}{% endif %}</span>. Each EXE takes a few minutes. You can close this page.</p>
+    <form method="post" action="{{ url_for('superadmin_web.updates_action') }}">
+        <button type="submit" name="action" value="stop" class="btn-danger">Stop</button>
+    </form>
+    {% elif updates.to_send %}
+    <form method="post" action="{{ url_for('superadmin_web.updates_action') }}">
+        <label>
+            What's new (shown in the email)
+            <textarea name="notes" rows="4" maxlength="3000">{{ updates.notes }}</textarea>
+        </label>
+        <div class="header-actions">
+            <button type="submit" name="action" value="start"
+                    onclick="return confirm('Build new EXEs and email {{ updates.to_send }} customer(s) about version {{ updates.version }}?');">{{ "Update remaining clients" if updates.started else "Update all clients" }} ({{ updates.to_send }})</button>
+            <button type="submit" name="action" value="test" class="btn-secondary">Send a test to me</button>
+        </div>
+    </form>
+    <p class="muted section-note">Builds each customer's EXE and emails them a private download link.{% if update_reminder_days > 0 %} Whoever still has the old version after {{ update_reminder_days }} days gets one reminder.{% endif %}</p>
+    {% else %}
+    <p class="muted section-note">Nobody is waiting to be emailed about this version.</p>
+    {% endif %}
+</div>
+
 <div class="section-header">
     <h2>Admins</h2>
     <a href="{{ url_for('superadmin_web.create_admin') }}"><button type="button">Create Admin</button></a>
@@ -19,6 +54,7 @@
             <th>Clients</th>
             <th>Created</th>
             <th>Last Seen</th>
+            <th>App Version</th>
         </tr>
     </thead>
     <tbody>
@@ -36,10 +72,33 @@
             <td title="{{ ('updated ' ~ (u.updated_at | ago)) if u else 'not reported yet' }}">{{ u.total if u else 0 }} / {{ admin.max_client_accounts if admin.max_client_accounts is not none else "Unlimited" }}</td>
             <td>{{ admin.created_at[:10] }}</td>
             <td title="{{ t.received_at[:19] if t else '' }}">{{ t.received_at | ago if t else "Never" }}{% if t %} ({{ t.copier_status }}){% endif %}</td>
+            {% set up = updates.by_admin[admin.id] %}
+            {% set sent_note = ("Emailed " ~ (up.emailed_at | ago) ~ ((", reminded " ~ (up.reminded_at | ago)) if up.reminded_at else "")) if up.emailed_at else "" %}
+            <td>{{ up.app_version or "&mdash;" | safe }}
+                <span class="status-badge status-{{ 'active' if up.key == 'updated' else ('revoked' if up.key in ['failed', 'no_email'] else 'pending') }}" data-update="{{ admin.id }}" title="{{ up.message or sent_note }}">{{ up.label }}</span></td>
         </tr>
         {% else %}
-        <tr class="empty-row"><td colspan="10">No Admins yet - click "Create Admin" to add your first customer.</td></tr>
+        <tr class="empty-row"><td colspan="11">No Admins yet - click "Create Admin" to add your first customer.</td></tr>
         {% endfor %}
     </tbody>
 </table>
+{% if updates.running %}
+<script>
+    // While an update runs: refresh the numbers, and reload once it is finished.
+    (function () {
+        var card = document.getElementById("updates-card");
+        setInterval(function () {
+            fetch(card.dataset.statusUrl).then(function (r) { return r.json(); }).then(function (info) {
+                if (!info.running) { window.location.reload(); return; }
+                card.querySelectorAll("[data-count]").forEach(function (el) { el.textContent = info.counts[el.dataset.count]; });
+                document.getElementById("updates-busy").textContent = info.busy_with ? ": " + info.busy_with : "";
+                document.querySelectorAll("[data-update]").forEach(function (el) {
+                    var item = info.by_admin[el.dataset.update];
+                    if (item) { el.textContent = item.label; }
+                });
+            }).catch(function () {});
+        }, 5000);
+    })();
+</script>
+{% endif %}
 {% endblock %}

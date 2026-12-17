@@ -55,6 +55,9 @@ def test_built_settings_contain_server_url_and_no_secrets(monkeypatch, tmp_path)
     credential."""
     captured = {}
 
+    # PyInstaller runs a command of its own when first imported; that must not reach the fake Popen.
+    monkeypatch.setattr(exe_builder, "_pyinstaller_command", lambda: ["pyinstaller"])
+
     def fake_popen(command, **kwargs):
         settings_path = kwargs["env"]["STAKBRIDGE_BUILD_SETTINGS"]
         captured["settings"] = json.loads(Path(settings_path).read_text(encoding="utf-8"))
@@ -352,3 +355,17 @@ def test_find_trial_exe_matches_server_url(monkeypatch):
     assert exe_builder.find_trial_exe("http://a/") is not None
     assert exe_builder.find_trial_exe("http://b") is None
     assert exe_builder.find_trial_exe() is not None
+
+
+def test_old_finished_jobs_are_not_kept_in_memory(monkeypatch):
+    """Each job holds up to 400 log lines; rebuilding every customer for each version must not pile them up."""
+    import time
+
+    monkeypatch.undo()  # the real start_build (conftest replaces it)
+    monkeypatch.setattr(exe_builder, "_do_build", lambda job, admin, url: setattr(job, "status", "success"))
+    for _ in range(5):
+        job = exe_builder.start_build({"id": "a1", "name": "Ann"}, "https://x")
+        deadline = time.monotonic() + 5
+        while not job.finished_at and time.monotonic() < deadline:
+            time.sleep(0.01)
+    assert list(exe_builder._jobs) == [job.id]

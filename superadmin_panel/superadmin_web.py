@@ -27,7 +27,7 @@ from flask import (
 )
 
 from . import (
-    config, db, email_notifications, exe_builder, log_requests, password_reset, rate_limit, repositories, security,
+    client_updates, config, db, email_notifications, exe_builder, log_requests, password_reset, rate_limit, repositories, security,
 )
 
 superadmin_bp = Blueprint("superadmin_web", __name__)
@@ -254,7 +254,54 @@ def dashboard():
         admins=admins,
         telemetry_by_admin=telemetry_by_admin,
         usage_by_admin=repositories.client_usage_summaries(conn),
+        updates=client_updates.overview(conn),
+        update_reminder_days=config.UPDATE_REMINDER_DAYS,
     )
+
+
+# --------------------------------------------------------------------------
+# "Update all clients" - see client_updates.py
+# --------------------------------------------------------------------------
+
+
+@superadmin_bp.route("/updates", methods=["POST"])
+@login_required
+def updates_action():
+    conn = db.get_db()
+    action = request.form.get("action")
+    notes = (request.form.get("notes") or "").replace("\r\n", "\n")
+    try:
+        if action == "start":
+            count = client_updates.start(conn, server_url=delivery_server_url(), notes=notes)
+            flash(f"Update started for {count} customer(s). Each is emailed when their EXE is ready.", "success")
+        elif action == "stop":
+            client_updates.stop(conn)
+            flash("Stopped. Nobody else will be emailed.", "success")
+        elif action == "test":
+            to = (repositories.get_setting(conn, repositories.SETTING_OWNER_NOTIFICATION_EMAIL)
+                  or config.OWNER_NOTIFICATION_EMAIL)
+            if not to:
+                flash("Set your notification email in Settings first - the test goes there.", "error")
+            else:
+                try:
+                    client_updates.send_test(conn, server_url=delivery_server_url(), notes=notes, to=to)
+                    flash(f"Test email sent to {to}. No customer was emailed.", "success")
+                except client_updates.UpdateError:
+                    raise
+                except Exception as exc:
+                    flash(f"The test email could not be sent: {exc}", "error")
+        else:
+            flash("Unknown action.", "error")
+    except client_updates.UpdateError as exc:
+        flash(str(exc), "error")
+    return redirect(url_for("superadmin_web.dashboard"))
+
+
+@superadmin_bp.route("/updates/status")
+@login_required
+def updates_status():
+    info = client_updates.overview(db.get_db())
+    return jsonify({key: info[key] for key in ("running", "busy_with", "counts", "by_admin")})
 
 
 @superadmin_bp.route("/admins/new", methods=["GET", "POST"])

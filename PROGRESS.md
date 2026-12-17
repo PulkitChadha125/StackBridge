@@ -1,5 +1,95 @@
 # StakBridge progress notes
 
+**New session: read this file first.** The section "Current state" is always kept up to date; everything below it is
+history, newest first. Other files: [README.md](README.md) (what it is and how to run it),
+`README_FEATURES.md` (feature list, only on the owner's PC), [SERVER_SETUP.md](SERVER_SETUP.md) (the licence server),
+[TESTING.md](TESTING.md) (testing by hand), [admin.md](admin.md) (panel reference). `PROGRESS_2026-11-13.md` has the details
+of 13 and 14 November; its newest part is only on the owner's PC.
+
+## Current state (17 December 2026, version 1.0.2)
+
+| What | State |
+| --- | --- |
+| Version | **1.0.2** in `stakbridge/__init__.py` and `packaging/version_info.txt` (change both together) |
+| Git | `main` has the WhatsApp work (b6e0316). Version 1.0.2 is on branch `client-update-emails`, **not merged into `main` yet** |
+| Server (VPS) | Still runs the older version. Nothing from December is installed there yet |
+| Customers | Still on 1.0.1 EXEs until the server is updated and "Update all clients" is pressed |
+| Automated tests | 432 pass (`run_tests.bat`) |
+| Version 2 (EA hub) | Separate branch `v2`, only on the owner's PC |
+
+### Still to do
+1. **Finish the stress tests** stopped on 17 December because the PC ran low on memory (close Cursor and Edge windows first):
+   `leak_hunt.py`, `stress_backend.py --glitch`, `phone_stress.py app`, then the window (`live_app.py` + `ui_stress.py`), all in
+   `tools/memtest/` (not in git). Run `open_close_stress.py` again too: the store queue at the end must be 0.
+2. **One real EXE build through "Update all clients"**. So far only tested with fake builds and fake emails.
+3. Merge into `main`, run `make_server_package.bat` (it packs the **committed** version), update the server (below).
+4. From November, still open: time `confirm_gone` on a real MT5 (`tools/memtest/mt5_confirm_cost.py`), a master re-login
+   test on real MT5, sending bulk closes without waiting for each answer.
+
+### How to release a new version to customers
+1. Raise the version in both files above, commit, merge into `main`.
+2. `make_server_package.bat`, copy the zip to the server, follow its START_HERE.txt (`copy_server_data.bat` brings the old
+   server's data along, then `setup_server.bat` as administrator).
+3. Open the panel. At the top: write what's new, press **Send a test to me**, check the email, press **Update all clients**.
+4. The status at the top and the App Version column show who was emailed, who updated and who failed. Pressing the button again
+   only does the ones that are left, so nobody gets the same email twice.
+
+The version number **must** go up: the panel compares it with what each customer's app reports.
+
+### Good to know
+- A customer's data is on their own PC in `%LOCALAPPDATA%\StakBridge\admins\<id>\`, so a new EXE keeps it. **Delete Admin
+  in the panel erases that folder**: never use it on a real customer.
+- The licence server's database uses WAL: `superadmin.db`, `-wal` and `-shm` belong together. Copy them only while the server
+  is stopped.
+- The GitHub repository is public: no server paths, passwords or customer details in any committed file.
+
+## 17 December 2026: update emails, status on the dashboard, two slow spots fixed (version 1.0.2)
+
+**New: "Update all clients"** (`superadmin_panel/client_updates.py`, tests in `tests/superadmin/test_client_updates.py`)
+- One button on the panel's dashboard builds every active customer's EXE, one at a time, and emails each a private download link
+  (`/update/<link>`, works 14 days). Trials share one EXE. One reminder after 3 days to whoever still has the old version.
+  Settings: `UPDATE_REMINDER_DAYS`, `UPDATE_LINK_DAYS`.
+- Status at the top of the dashboard: active, updated, emailed, in queue, failed, no email address, not emailed yet. New column
+  App Version with the state of each customer. Stop button, "Send a test to me", and "Update remaining clients" to retry.
+- "Updated" means every PC that customer used in the last 30 days reports the new version (new column `devices.app_version`).
+- Survives a server restart: it carries on, and an email that was just being sent is marked Failed instead of sent twice.
+- Refuses to start when email is not set up or the server address is only local.
+
+**Bugs found while stress testing, all fixed with a test**
+- *Copier, saving fell far behind in a burst of trades:* each save opened its own database connection (13 ms on this PC). The
+  saving thread now keeps one open while it is busy: 3,000 saves went from 39 s to 0.4 s. Copying was never delayed by this, but
+  the queue used memory and a crash would have lost the unsaved rows (`stakbridge/db.py` `one_connection`).
+- *Copier, copy rows could wait forever* while other saves kept coming (found on 16 December). They are now saved at least every
+  0.25 s (`stakbridge/store.py` `COPIES_EVERY`).
+- *Licence server, "database is locked"* when many apps check in at once: now WAL and a 20 s wait.
+- *Licence server kept the log of every EXE build in memory* until a restart: only the newest per customer is kept.
+
+**Stress results**
+- Update emails, 12 minutes, 120 customers, 64 releases, server killed in the middle of 16 of them: 6,144 emails, 42,115 other
+  requests, 0 lost or repeated emails. Server memory 47 to 55 MB, flat.
+- Licence server, 4 minutes: about 7,000 requests, 53 MB, flat.
+- Open/close, bursts of 1 to 500 trades on 8 clients: 16,976 copies, 0 problems. This ran before the saving fix and ended with
+  5,563 saves waiting; that is what led to the fix. Not repeated since.
+- Copier leak test, glitch test, app test and window test: **not finished** (see "Still to do").
+
+## 16 December 2026: WhatsApp help and Contact us
+
+- **"Get help on WhatsApp" pop-up** in the app after sign-in: a QR code opens WhatsApp on the customer's phone with a message that
+  has their username. The number is never typed in the app. "Later" asks again at the next start or sign-in; "I've sent it" stops it.
+  Only asked when the licence server answered (`stakbridge/licensing/contact.py`, `service.py` `ask_phone`).
+- **Contact us** button in the header and on the sign-in screen; contact details on all `/trial` pages. Changed in the panel under
+  Settings, Support contact.
+- **Panel:** the WhatsApp number is entered on the Admin's page ("Save as verified"), one number per customer, country code
+  needed, trials get 3 extra days once (`PHONE_TRIAL_BONUS_DAYS`).
+
+## 13 and 14 November 2026: false mass close fixed
+
+- When the master's MetaTrader logged in again, it showed no trades for a moment and StakBridge closed every copy. Now a trade that
+  disappears is closed on the clients only if the master's MT5 history shows it closed (or it is still gone after 30 s with a
+  healthy terminal). Commit 4dc3938.
+- `make_server_package.bat` made an empty package when started from PowerShell 7: fixed. New `copy_server_data.bat` copies the
+  server's data from the old folder to the new one.
+
 ## 20 October 2026: live accounts are no longer blocked
 
 - `LIVE_ACCOUNT_BLOCKED` and the `STAKBRIDGE_ALLOW_LIVE` setting are removed. Live and demo accounts work the same,

@@ -96,6 +96,12 @@ EXPIRY_REMINDER_CHECK_INTERVAL_SECONDS = int(
 )
 
 
+# "Update all clients" (client_updates.py): one reminder after this many days to
+# customers still on the old version (0 = none), and how long a link works.
+UPDATE_REMINDER_DAYS = int(os.environ.get("UPDATE_REMINDER_DAYS", "3"))
+UPDATE_LINK_DAYS = int(os.environ.get("UPDATE_LINK_DAYS", "14"))
+
+
 def smtp_is_configured() -> bool:
     return bool(SMTP_HOST and SMTP_USERNAME and SMTP_PASSWORD)
 

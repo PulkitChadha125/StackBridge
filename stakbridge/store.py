@@ -11,6 +11,7 @@ it works; meanwhile `problem` says so and the page shows it. Copying goes on as 
 import logging
 import sqlite3
 import threading
+import time
 from collections import deque
 
 from .db import Database, now_iso
@@ -18,6 +19,7 @@ from .db import Database, now_iso
 log = logging.getLogger("stakbridge.store")
 
 RETRY_MIN, RETRY_MAX = 1.0, 10.0
+COPIES_EVERY = 0.25  # seconds: the longest copy rows wait while other calls keep coming
 
 
 def _key(row: dict) -> tuple:
@@ -107,9 +109,14 @@ class Store:
                     return
                 self._busy = True
             try:
-                self._save_copies()
-                while self._next_call():
-                    pass
+                with self.db.one_connection():  # closed again when there is nothing left to save
+                    self._save_copies()
+                    saved = time.monotonic()
+                    while self._next_call():
+                        # Under heavy trading the calls never run out: copy rows must not wait for that.
+                        if time.monotonic() - saved >= COPIES_EVERY:
+                            self._save_copies()
+                            saved = time.monotonic()
             except Exception as exc:  # the disk (full, locked, read-only, I/O error); the thread must never end
                 if not isinstance(exc, sqlite3.OperationalError):
                     log.exception("saving failed")

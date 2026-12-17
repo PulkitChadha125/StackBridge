@@ -89,3 +89,41 @@ def test_a_row_that_cannot_be_saved_is_dropped_without_blocking_the_others(tmp_p
     store.save_copies([_row(3, "open")])  # the thread is still alive
     assert store.wait_idle(5) and db.find_copy("acct_a", "acct_b", master_ticket=3) is not None
     store.stop()
+
+
+def test_copy_rows_are_saved_even_while_other_calls_never_stop_coming(tmp_path):
+    """Heavy non-stop trading kept the call queue from ever being empty, and copy rows waited until it was."""
+    db = Database(tmp_path / "s.db")
+    store = Store(db)
+    store.start()
+    going = {"on": True}
+
+    def again(_result=None):
+        if going["on"]:
+            store.call(time.sleep, 0.005, then=again)
+    again()
+    again()
+    time.sleep(0.1)
+    store.save_copies([_row(5, "open")])
+    try:
+        wait_until(lambda: db.find_copy("acct_a", "acct_b", master_ticket=5) is not None, timeout=3)
+    finally:
+        going["on"] = False
+    assert store.wait_idle(5)
+    store.stop()
+
+
+def test_a_burst_shares_one_connection_and_lets_go_of_the_file_afterwards(tmp_path):
+    db = Database(tmp_path / "s.db")
+    opened = []
+    real = db._open
+    db._open = lambda: opened.append(1) or real()
+    store = Store(db)
+    for ticket in range(300):
+        store.call(db.set_state, f"k{ticket}", "v")
+    store.start()
+    assert store.wait_idle(10)
+    assert len(opened) < 10  # one per call made a burst of 500 trades take a minute to save
+    assert db.get_state("k299") == "v"
+    (tmp_path / "s.db").rename(tmp_path / "moved.db")  # Windows refuses while a connection is open
+    store.stop()

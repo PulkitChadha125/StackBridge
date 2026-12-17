@@ -3,6 +3,7 @@
 import json
 import re
 import sqlite3
+import threading
 from contextlib import contextmanager
 from datetime import datetime, timezone
 from pathlib import Path
@@ -102,6 +103,7 @@ def now_iso() -> str:
 class Database:
     def __init__(self, path: Path):
         self.path = path
+        self._shared = threading.local()  # .conn: see one_connection()
         with self._connect() as conn:
             conn.execute("PRAGMA journal_mode=WAL")
             conn.executescript(SCHEMA)
@@ -112,18 +114,39 @@ class Database:
                 conn.execute(f"DROP TABLE IF EXISTS {table}")
 
     @contextmanager
+    def one_connection(self):
+        """Calls made by this thread inside the block share one connection. Opening one per call takes several ms
+        on Windows, so the saving thread fell behind in a burst of trades. Each call still commits on its own."""
+        conn = self._open()
+        self._shared.conn = conn
+        try:
+            yield
+        finally:
+            self._shared.conn = None
+            conn.close()
+
+    @contextmanager
     def _connect(self):
+        shared = getattr(self._shared, "conn", None)
+        if shared is not None:
+            with shared:
+                yield shared
+            return
+        conn = self._open()
+        try:
+            with conn:
+                yield conn
+        finally:
+            conn.close()
+
+    def _open(self) -> sqlite3.Connection:
         conn = sqlite3.connect(self.path, timeout=10)
         conn.row_factory = sqlite3.Row
         conn.execute("PRAGMA foreign_keys=ON")
         # WAL + NORMAL: a commit no longer waits for the disk to confirm every write. Still safe if StakBridge
         # crashes; only a power cut can lose the last moment of changes (the copier finds those copies again).
         conn.execute("PRAGMA synchronous=NORMAL")
-        try:
-            with conn:
-                yield conn
-        finally:
-            conn.close()
+        return conn
 
     # ---- app state (kill switch, UI password) ----
 

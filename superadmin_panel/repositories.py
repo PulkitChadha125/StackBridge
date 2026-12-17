@@ -446,6 +446,8 @@ def upsert_telemetry(
             json.dumps(recent_trades),
         ),
     )
+    if device_id:
+        conn.execute("UPDATE devices SET app_version = ? WHERE id = ?", (app_version, device_id))
     conn.commit()
     return get_telemetry(conn, admin_id)
 

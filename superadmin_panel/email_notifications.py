@@ -86,6 +86,36 @@ def send_expiry_reminder(admin: dict[str, Any], *, owner_email: str | None) -> N
     send_email(to_addrs=recipients, subject=subject, body=body)
 
 
+def send_update_email(*, to: str, name: str, username: str, version: str, notes: str, link: str,
+                      reminder: bool, test: bool = False) -> None:
+    """A new StakBridge version is ready for this customer, with their private download link."""
+    if reminder:
+        subject = f"Reminder: please update StakBridge to {version}"
+        opening = "You are still using an older version of StakBridge."
+    else:
+        subject = f"StakBridge {version} is ready for you"
+        opening = f"A new version of StakBridge ({version}) is ready."
+    news = f"What's new:\n{notes}\n\n" if notes else ""
+    body = (
+        f"Hi {name},\n\n"
+        f"{opening}\n\n"
+        f"{news}"
+        f"Download it here (this link is only for you and works for {config.UPDATE_LINK_DAYS} days):\n{link}\n\n"
+        f"How to update:\n"
+        f"1. Pick a quiet time: trades are not copied while StakBridge is closed.\n"
+        f"2. Close StakBridge completely.\n"
+        f"3. Replace your old StakBridge file with the new one, and open it.\n"
+        f"4. Sign in with your usual username ({username}) and password.\n\n"
+        f"Your accounts and settings stay on your PC. If you use StakBridge on more than one PC, "
+        f"update each of them.\n\n"
+        f"Questions? Just reply to this email.\n"
+    )
+    if test:
+        subject = f"[TEST] {subject}"
+        body = "This is a test. Customers get the text below; the link here is only an example.\n\n" + body
+    send_email(to_addrs=[to], subject=subject, body=body)
+
+
 def send_trial_verification_code(*, email: str, name: str, code: str) -> None:
     minutes = max(1, config.TRIAL_CODE_TTL_SECONDS // 60)
     send_email(

@@ -35,7 +35,7 @@ StakBridge is sold as a desktop program, `StakBridge.exe`, controlled by a licen
 
 | Who | Uses |
 | --- | --- |
-| You (SuperAdmin) | The panel: create customers (Admins) with an expiry date, number of PCs and number of client accounts, build each one's `.exe`, revoke, reset passwords, see who is online, download a PC's log |
+| You (SuperAdmin) | The panel: create customers (Admins) with an expiry date, number of PCs and number of client accounts, build each one's `.exe`, revoke, reset passwords, see who is online, download a PC's log, email everyone a new version |
 | Your customer (Admin) | `StakBridge.exe`: signs in with the username and password you give them, changes the password at the first sign-in |
 | Anyone | The free-trial page `/trial`: email, 6-digit code, a 7-day trial download. One trial per email and per PC |
 
@@ -49,6 +49,16 @@ What the licence does in StakBridge:
 - **Signing out stops copying** on that PC until someone signs in again.
 
 Without a licence server (running from source with `run.bat`, as before) none of this applies and the page keeps its own password. With `STAKBRIDGE_LICENSE_SERVER=http://...` set, `run.bat` signs in with the licence too. An `.exe` without a licence server inside refuses to start.
+
+## Progress, December 2026 (version 1.0.2)
+
+The current state and what is still to do is always in **[PROGRESS.md](PROGRESS.md)**.
+
+- **Update all clients:** one button in the panel builds every customer's new EXE and emails them a private download link, with one reminder after 3 days. The top of the dashboard shows who updated, who was emailed and what failed.
+- **Get help on WhatsApp** pop-up (QR code, can be skipped) and a **Contact us** button in StakBridge; contact details on the trial pages. WhatsApp numbers are kept on each customer's page in the panel.
+- **Saving keeps up with bursts of trades:** 3,000 saves went from 39 s to 0.4 s. Copying itself was never delayed by it.
+- **Licence server:** no more "database is locked" when many apps check in at once, and old EXE build logs no longer stay in memory.
+- 432 automated tests pass.
 
 ## Progress, 3 November 2026 (version 1.0.1)
 

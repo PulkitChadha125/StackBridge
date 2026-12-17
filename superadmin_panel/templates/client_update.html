@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% block title %}Update StakBridge{% endblock %}
+{% block content %}
+<div class="card card-narrow">
+    {% if token %}
+    <h2>Update StakBridge</h2>
+    <p><a href="{{ url_for('client_updates.download', token=token) }}"><button type="button" class="btn-success">Download {{ exe_name }}</button></a></p>
+    <ol>
+        <li>Pick a quiet time: trades are not copied while StakBridge is closed.</li>
+        <li>Close StakBridge completely.</li>
+        <li>Replace your old StakBridge file with the one you downloaded, and open it.</li>
+        <li>Sign in as <strong>{{ username }}</strong>, with your usual password.</li>
+    </ol>
+    <p class="muted section-note">Your accounts and settings stay on your PC. Please don't share this page: the link is yours.</p>
+    {% else %}
+    <h2>This link doesn't work any more</h2>
+    <p class="muted">It may have expired. Contact us and we'll send you a new one.</p>
+    {% endif %}
+</div>
+{% include "_trial_contact.html" %}
+{% endblock %}
