@@ -18,6 +18,10 @@ of 13 and 14 November; its newest part is only on the owner's PC.
 | Version 2 (EA hub) | Separate branch `v2`, only on the owner's PC |
 
 ### Still to do
+**Paused on Thursday 17 December 2026, to continue on the weekend (19-20 December).** All testing of 1.0.2 is done and it is
+ready for the server. The branch `client-update-emails` is only on the owner's PC (not pushed). Next: the owner's OK to merge it
+into `main` and push, then step 1. Also open: the owner's decision on making the GitHub repository private (recommended).
+
 1. Merge into `main`, run `make_server_package.bat` (it packs the **committed** version), update the server (below).
 2. First use on the real server: press **Send a test to me** before **Update all clients**. Real email sending of the update
    email has not been tried yet (the tests captured the emails instead of sending them).
