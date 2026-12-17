@@ -20,6 +20,9 @@ REM  server_settings.env, .venv, caches and the automated tests.
 REM ---------------------------------------------------------------------------
 setlocal
 cd /d "%~dp0"
+REM Started from a PowerShell 7 window, Windows PowerShell inherits PS7's module path, cannot load
+REM Expand-Archive/Compress-Archive and the package came out empty. Let it use its own defaults.
+set "PSModulePath="
 
 where git >nul 2>&1
 if errorlevel 1 (
@@ -87,6 +90,12 @@ if errorlevel 1 goto :failed
 powershell -NoProfile -ExecutionPolicy Bypass -Command "Expand-Archive -LiteralPath '%PKG%\source.zip' -DestinationPath '%OUT%' -Force"
 if errorlevel 1 goto :failed
 del "%PKG%\source.zip"
+for %%F in (superadmin_panel\app.py stakbridge\copier.py setup_server.ps1 start_server.bat requirements-server.txt) do (
+    if not exist "%OUT%\%%F" (
+        echo The unpacked files are incomplete: %%F is missing.
+        goto :failed
+    )
+)
 
 REM Only used for testing on this PC, not on the server.
 if exist "%OUT%\tests" rmdir /s /q "%OUT%\tests"
@@ -98,6 +107,10 @@ if exist "email_defaults.env" (
 ) else (
     echo WARNING: email_defaults.env is missing in this folder. setup_server.bat will ask for the email settings.
 )
+
+REM The helper that carries the server's data over from the old folder on an update.
+REM Copied from this folder so it is in the package even before it is committed.
+if exist "copy_server_data.bat" copy /y "copy_server_data.bat" "%OUT%\" >nul
 
 > "%OUT%\VERSION.txt" (
     echo StakBridge server package
@@ -117,12 +130,23 @@ if exist "email_defaults.env" (
     echo   4. Open the port in your VPS provider's firewall too.
     echo   5. Open http://YOUR_IP:PORT, sign in, Settings - Send Test Email.
     echo.
-    echo UPDATING a server that already runs:
-    echo   1. Copy everything in this folder over the server's folder, replace files.
-    echo      The server keeps its database, login, keys and server_settings.env:
-    echo      none of them are in this package.
-    echo   2. Double-click restart_server.bat
-    echo   3. Rebuild the customers' EXEs in the panel if they should get this version.
+    echo UPDATING a server that already runs ^(example folder C:\StakBridgeServer^):
+    echo   1. In the OLD folder: double-click stop_server.bat.
+    echo   2. Rename the old folder to C:\StakBridgeServer_old
+    echo      ^(keep the SAME path for the new one: the boot task points at it^).
+    echo   3. Unzip this package and put its StakBridgeServer folder at C:\StakBridgeServer
+    echo   4. In the NEW folder: double-click copy_server_data.bat, press Enter.
+    echo      It copies the server's own data from C:\StakBridgeServer_old:
+    echo        server_settings.env, superadmin_panel\superadmin.db,
+    echo        superadmin_panel\keys\, superadmin_panel\superadmin_config.json,
+    echo        superadmin_panel\flask_secret_key.txt, superadmin_panel\built_exes\,
+    echo        superadmin_panel\log_uploads\, caddy\ and logs\
+    echo   5. In the NEW folder: right-click setup_server.bat - Run as administrator.
+    echo      Answer y to keep the login, the settings and the email settings.
+    echo      It rebuilds .venv, installs packages and starts the server.
+    echo   6. Open the panel, sign in, check your customers are all there.
+    echo   7. Settings - Rebuild Trial EXE; rebuild each customer's EXE ^(Build EXE^).
+    echo   8. Keep C:\StakBridgeServer_old until all is checked, then delete it.
     echo.
     echo Version 2 note: the server works the same. The difference is in the StakBridge.exe
     echo it builds: v2 EXEs can also take client accounts through the StakBridge EA.
