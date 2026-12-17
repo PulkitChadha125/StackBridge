@@ -1,5 +1,9 @@
 """App log (Log tab), Terminal path cleaning and readable MT5 connection errors."""
 
+import logging
+
+from stakbridge.applog import AppLog
+from stakbridge.db import Database
 from stakbridge.workers.backends import connect_error, normalize_terminal_path, terminal_path_problem
 
 from conftest import wait_until
@@ -101,3 +105,42 @@ def test_csv_cells_are_never_excel_formulas():
     text = export_csv([{"at": "2026-10-24T10:00:00.000+00:00", "level": "info", "account": None, "source": "app",
                         "message": "=HYPERLINK(\"x\")"}], {})
     assert "'=HYPERLINK" in text
+
+
+def test_a_burst_of_log_lines_shares_one_connection_and_stop_writes_them_all(tmp_path):
+    db = Database(tmp_path / "s.db")
+    opened = []
+    real = db._open
+    db._open = lambda: opened.append(1) or real()
+    applog = AppLog(db)
+    applog.start()
+    try:
+        for n in range(500):
+            logging.getLogger("stakbridge.test").info("line %d", n)
+    finally:
+        applog.stop()
+    assert len(opened) < 100  # one per line made the Log tab run late under heavy trading
+    lines = [entry["message"] for entry in reversed(db.list_logs(1000))]
+    assert lines == [f"line {n}" for n in range(500)]
+    (tmp_path / "s.db").rename(tmp_path / "moved.db")  # Windows refuses while a connection is open
+
+
+def test_the_log_keeps_writing_after_the_database_could_not_be_opened(tmp_path):
+    db = Database(tmp_path / "s.db")
+    real, fail = db._open, [True]
+
+    def open_():
+        if fail:
+            fail.clear()
+            raise OSError("disk trouble")
+        return real()
+
+    db._open = open_
+    applog = AppLog(db)
+    applog.start()
+    logging.getLogger("stakbridge.test").info("lost")
+    while fail:
+        pass
+    logging.getLogger("stakbridge.test").info("kept")
+    applog.stop()
+    assert [entry["message"] for entry in db.list_logs()] == ["kept"]

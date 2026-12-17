@@ -58,7 +58,8 @@ The current state and what is still to do is always in **[PROGRESS.md](PROGRESS.
 - **Get help on WhatsApp** pop-up (QR code, can be skipped) and a **Contact us** button in StakBridge; contact details on the trial pages. WhatsApp numbers are kept on each customer's page in the panel.
 - **Saving keeps up with bursts of trades:** 3,000 saves went from 39 s to 0.4 s. Copying itself was never delayed by it.
 - **Licence server:** no more "database is locked" when many apps check in at once, and old EXE build logs no longer stay in memory.
-- 432 automated tests pass.
+- **Log tab keeps up** under heavy trading: waiting lines are written together.
+- 434 automated tests pass; stress, leak and real EXE build tests are done (results in PROGRESS.md).
 
 ## Progress, 3 November 2026 (version 1.0.1)
 

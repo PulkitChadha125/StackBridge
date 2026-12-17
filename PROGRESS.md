@@ -14,16 +14,14 @@ of 13 and 14 November; its newest part is only on the owner's PC.
 | Git | `main` has the WhatsApp work (b6e0316). Version 1.0.2 is on branch `client-update-emails`, **not merged into `main` yet** |
 | Server (VPS) | Still runs the older version. Nothing from December is installed there yet |
 | Customers | Still on 1.0.1 EXEs until the server is updated and "Update all clients" is pressed |
-| Automated tests | 432 pass (`run_tests.bat`) |
+| Automated tests | 434 pass (`run_tests.bat`) |
 | Version 2 (EA hub) | Separate branch `v2`, only on the owner's PC |
 
 ### Still to do
-1. **Finish the stress tests** stopped on 17 December because the PC ran low on memory (close Cursor and Edge windows first):
-   `leak_hunt.py`, `stress_backend.py --glitch`, `phone_stress.py app`, then the window (`live_app.py` + `ui_stress.py`), all in
-   `tools/memtest/` (not in git). Run `open_close_stress.py` again too: the store queue at the end must be 0.
-2. **One real EXE build through "Update all clients"**. So far only tested with fake builds and fake emails.
-3. Merge into `main`, run `make_server_package.bat` (it packs the **committed** version), update the server (below).
-4. From November, still open: time `confirm_gone` on a real MT5 (`tools/memtest/mt5_confirm_cost.py`), a master re-login
+1. Merge into `main`, run `make_server_package.bat` (it packs the **committed** version), update the server (below).
+2. First use on the real server: press **Send a test to me** before **Update all clients**. Real email sending of the update
+   email has not been tried yet (the tests captured the emails instead of sending them).
+3. From November, still open: time `confirm_gone` on a real MT5 (`tools/memtest/mt5_confirm_cost.py`), a master re-login
    test on real MT5, sending bulk closes without waiting for each answer.
 
 ### How to release a new version to customers
@@ -61,6 +59,9 @@ The version number **must** go up: the panel compares it with what each customer
   the queue used memory and a crash would have lost the unsaved rows (`stakbridge/db.py` `one_connection`).
 - *Copier, copy rows could wait forever* while other saves kept coming (found on 16 December). They are now saved at least every
   0.25 s (`stakbridge/store.py` `COPIES_EVERY`).
+- *App log, same slow pattern:* every log line opened its own connection, so under heavy trading the Log tab ran late (11,064 of
+  12,427 lines still waiting in a load test; now 0, none lost). Lines that are waiting are now written through one connection
+  (`stakbridge/applog.py` `_Listener`).
 - *Licence server, "database is locked"* when many apps check in at once: now WAL and a 20 s wait.
 - *Licence server kept the log of every EXE build in memory* until a restart: only the newest per customer is kept.
 
@@ -68,9 +69,20 @@ The version number **must** go up: the panel compares it with what each customer
 - Update emails, 12 minutes, 120 customers, 64 releases, server killed in the middle of 16 of them: 6,144 emails, 42,115 other
   requests, 0 lost or repeated emails. Server memory 47 to 55 MB, flat.
 - Licence server, 4 minutes: about 7,000 requests, 53 MB, flat.
-- Open/close, bursts of 1 to 500 trades on 8 clients: 16,976 copies, 0 problems. This ran before the saving fix and ended with
-  5,563 saves waiting; that is what led to the fix. Not repeated since.
-- Copier leak test, glitch test, app test and window test: **not finished** (see "Still to do").
+- Open/close, bursts of 1 to 500 trades on 8 clients: 16,976 copies, 0 problems, nothing left waiting (5,563 saves were before
+  the fix). Repeated after the log fix: 10,088 copies, 0 problems; 500 trades at once: median 1 ms, slowest 18 ms per copy.
+- Master glitch, 12,000 copies, 20 glitches: 0 client trades wrongly closed. Master offline for 5 s: nothing closed.
+- Leak test, 120 rounds: Python objects flat (+0.2 MB). Total memory rises to about 70 MB and levels off, as in November.
+- Full app with the real licence server, 12 minutes: 19,840 copies, 0 missing, 0 failed requests, 75 MB.
+- Window, 10 minutes at about 7 times the normal refresh rate: 0 page errors, no freezes, page memory levels off at 60 to 96 MB.
+- Speed against 1.0.1, 12,000 copies each: the same (median about 2 ms).
+- Real "Update all clients" run on the owner's PC: 2 real EXE builds (35 to 65 s, 35 MB each), downloaded through the emailed
+  link, started, signed in, and the dashboard changed to "updated" within a second. Emails were captured, not sent.
+- All on the fake broker, not on a real MetaTrader 5. New local tool: `tools/memtest/real_update.py`. `ui_stress.py` needs
+  `HEADLESS=1` when the screen may lock, otherwise it hangs waiting for a frame.
+
+Known and harmless: a line logged at the very moment Clear is pressed in the Log tab can stay there (also in 1.0.1). Because of
+that, `test_level_filter_and_clear` can fail once in a long while; run it again.
 
 ## 16 December 2026: WhatsApp help and Contact us
 

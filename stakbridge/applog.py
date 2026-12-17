@@ -30,12 +30,35 @@ class _DatabaseHandler(logging.Handler):
             self.handleError(record)
 
 
+class _Listener(QueueListener):
+    """Writes everything that is waiting through one database connection: opening one per line is so slow (~13 ms)
+    that under heavy trading the lines pile up."""
+
+    def __init__(self, waiting: queue.SimpleQueue, db: Database):
+        super().__init__(waiting, _DatabaseHandler(db), respect_handler_level=True)
+        self._db = db
+
+    def handle(self, record: logging.LogRecord) -> None:
+        try:
+            with self._db.one_connection():
+                while True:
+                    super().handle(record)
+                    record = self.queue.get_nowait()
+                    if record is self._sentinel:
+                        self.queue.put_nowait(record)  # stop() was called: _monitor ends on it
+                        return
+        except queue.Empty:
+            return
+        except Exception:  # the database can't be opened; this thread must never end
+            logging.getLogger("stakbridge.applog").debug("log line not saved", exc_info=True)
+
+
 class AppLog:
     def __init__(self, db: Database):
         self._queue: queue.SimpleQueue = queue.SimpleQueue()
         self._handler = QueueHandler(self._queue)
         self._handler.setLevel(logging.INFO)
-        self._listener = QueueListener(self._queue, _DatabaseHandler(db), respect_handler_level=True)
+        self._listener = _Listener(self._queue, db)
 
     def start(self) -> None:
         logger = logging.getLogger(LOGGER)
