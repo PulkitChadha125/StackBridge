@@ -161,8 +161,8 @@ echo  Ready: server_package\StakBridgeServer-%VER%.zip
 echo         %VERNAME%, branch %BRANCH%, commit %COMMIT%
 echo ============================================================
 echo  Copy the zip to the server, unzip it, then follow START_HERE.txt
-echo  inside it: setup_server.bat the first time, restart_server.bat
-echo  when updating.
+echo  inside it. Updating a running server: backup_server.bat first,
+echo  and setup_server.bat at the end (not restart_server.bat).
 echo.
 if not defined SB_QUIET explorer "%PKG%"
 pause
