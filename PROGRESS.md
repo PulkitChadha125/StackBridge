@@ -11,20 +11,17 @@ of 13 and 14 November; its newest part is only on the owner's PC.
 | What | State |
 | --- | --- |
 | Version | **1.0.3** in `stakbridge/__init__.py` and `packaging/version_info.txt` (change both together) |
-| Git | Version 1.0.3 is in `main` on the owner's PC, **not pushed to GitHub yet** |
-| Server (VPS) | Runs 1.0.2 since 19 December, all customers kept. 1.0.3 still has to be installed |
-| Customers | Emailed about 1.0.2 on 19 December (its WhatsApp QR code can't be scanned). Email them 1.0.3 |
+| Git | Version 1.0.3 is in `main`, pushed to GitHub on 19 December |
+| Server (VPS) | Updated to 1.0.3 on 19 December with the four steps below; the owner reports it works |
+| Customers | Emailed about 1.0.2 on 19 December (its WhatsApp QR code can't be scanned). Whether 1.0.3 was emailed too is not noted: look at the dashboard |
 | Automated tests | 435 pass (`run_tests.bat`) |
 | Version 2 (EA hub) | Separate branch `v2`, only on the owner's PC |
 
 ### Still to do
-**19 December 2026:** merged into `main`, package made. New `backup_server.bat` (run on the server before an update). The owner
-updates the server in the same folder, then sends the emails. Open: push to GitHub, and the owner's decision on making the
-repository private (recommended).
+Open: the owner's decision on making the GitHub repository private (recommended).
 
-1. Update the server with the package (below).
-2. First use on the real server: press **Send a test to me** before **Update all clients**. Real email sending of the update
-   email has not been tried yet (the tests captured the emails instead of sending them).
+1. Dashboard: check that **Update all clients** was pressed for 1.0.3, and who is still on an older version or Failed.
+2. Ask a customer who updated whether their accounts were all there and the WhatsApp QR code scans.
 3. From November, still open: time `confirm_gone` on a real MT5 (`tools/memtest/mt5_confirm_cost.py`), a master re-login
    test on real MT5, sending bulk closes without waiting for each answer.
 
