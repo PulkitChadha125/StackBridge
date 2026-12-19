@@ -91,3 +91,11 @@ def test_phone_endpoints_need_a_sign_in_and_the_ui_header(panel, start_app):
     app.login("hdr_test")
     assert app.client.post("/v1/license/phone/later").status_code == 403  # no X-StakBridge-UI header
     assert app.client.post("/v1/license/phone/sent").status_code == 403
+
+
+def test_qr_code_scales_with_the_page():
+    """Without a viewBox the page cut the code off at its CSS size, and no phone could read it."""
+    from stakbridge.licensing.contact import qr_svg
+
+    tag = qr_svg("https://wa.me/918273366104?text=Hi").split(">")[0]
+    assert "viewBox=" in tag and "width=" not in tag and "height=" not in tag

@@ -6,15 +6,15 @@ history, newest first. Other files: [README.md](README.md) (what it is and how t
 [TESTING.md](TESTING.md) (testing by hand), [admin.md](admin.md) (panel reference). `PROGRESS_2026-11-13.md` has the details
 of 13 and 14 November; its newest part is only on the owner's PC.
 
-## Current state (19 December 2026, version 1.0.2)
+## Current state (19 December 2026, version 1.0.3)
 
 | What | State |
 | --- | --- |
-| Version | **1.0.2** in `stakbridge/__init__.py` and `packaging/version_info.txt` (change both together) |
-| Git | Version 1.0.2 is merged into `main` on the owner's PC, **not pushed to GitHub yet** |
-| Server (VPS) | Still runs the older version. Nothing from December is installed there yet |
-| Customers | Still on 1.0.1 EXEs until the server is updated and "Update all clients" is pressed |
-| Automated tests | 434 pass (`run_tests.bat`) |
+| Version | **1.0.3** in `stakbridge/__init__.py` and `packaging/version_info.txt` (change both together) |
+| Git | Version 1.0.3 is in `main` on the owner's PC, **not pushed to GitHub yet** |
+| Server (VPS) | Runs 1.0.2 since 19 December, all customers kept. 1.0.3 still has to be installed |
+| Customers | Emailed about 1.0.2 on 19 December (its WhatsApp QR code can't be scanned). Email them 1.0.3 |
+| Automated tests | 435 pass (`run_tests.bat`) |
 | Version 2 (EA hub) | Separate branch `v2`, only on the owner's PC |
 
 ### Still to do
@@ -45,6 +45,13 @@ The version number **must** go up: the panel compares it with what each customer
 - The licence server's database uses WAL: `superadmin.db`, `-wal` and `-shm` belong together. Copy them only while the server
   is stopped.
 - The GitHub repository is public: no server paths, passwords or customer details in any committed file.
+
+## 19 December 2026: WhatsApp QR code could not be scanned (fixed in 1.0.3)
+
+- In 1.0.2 the pop-up showed only the top left two thirds of the QR code: the SVG had no `viewBox`, so the page's size for it cut it
+  off. Found by the owner with the real EXE. Now it scales, is larger (244 px) and has the full white border.
+- Checked by drawing the box in Edge with the app's own style sheet and reading it with a QR reader: 1.0.2 unreadable, 1.0.3 reads
+  the right link for short and long usernames. Test: `test_qr_code_scales_with_the_page`.
 
 ## 19 December 2026: backup before a server update
 

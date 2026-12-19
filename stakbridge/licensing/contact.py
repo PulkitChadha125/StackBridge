@@ -52,4 +52,5 @@ def qr_svg(data: str) -> str | None:
     except ImportError:
         return None
     # Black on white whatever the page theme: phone cameras read that best.
-    return segno.make(data, error="m").svg_inline(scale=5, border=2, dark="#000", light="#fff")
+    # omitsize gives the SVG a viewBox: without it the page's size for it cuts the code off instead of scaling it.
+    return segno.make(data, error="m").svg_inline(scale=5, border=4, dark="#000", light="#fff", omitsize=True)

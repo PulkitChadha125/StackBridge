@@ -50,7 +50,7 @@ What the licence does in StakBridge:
 
 Without a licence server (running from source with `run.bat`, as before) none of this applies and the page keeps its own password. With `STAKBRIDGE_LICENSE_SERVER=http://...` set, `run.bat` signs in with the licence too. An `.exe` without a licence server inside refuses to start.
 
-## Progress, December 2026 (version 1.0.2)
+## Progress, December 2026 (version 1.0.3)
 
 The current state and what is still to do is always in **[PROGRESS.md](PROGRESS.md)**.
 
