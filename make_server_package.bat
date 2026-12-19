@@ -130,23 +130,21 @@ if exist "copy_server_data.bat" copy /y "copy_server_data.bat" "%OUT%\" >nul
     echo   4. Open the port in your VPS provider's firewall too.
     echo   5. Open http://YOUR_IP:PORT, sign in, Settings - Send Test Email.
     echo.
-    echo UPDATING a server that already runs ^(example folder C:\StakBridgeServer^):
-    echo   1. In the OLD folder: double-click stop_server.bat.
-    echo   2. Rename the old folder to C:\StakBridgeServer_old
-    echo      ^(keep the SAME path for the new one: the boot task points at it^).
-    echo   3. Unzip this package and put its StakBridgeServer folder at C:\StakBridgeServer
-    echo   4. In the NEW folder: double-click copy_server_data.bat, press Enter.
-    echo      It copies the server's own data from C:\StakBridgeServer_old:
-    echo        server_settings.env, superadmin_panel\superadmin.db,
-    echo        superadmin_panel\keys\, superadmin_panel\superadmin_config.json,
-    echo        superadmin_panel\flask_secret_key.txt, superadmin_panel\built_exes\,
-    echo        superadmin_panel\log_uploads\, caddy\ and logs\
-    echo   5. In the NEW folder: right-click setup_server.bat - Run as administrator.
-    echo      Answer y to keep the login, the settings and the email settings.
-    echo      It rebuilds .venv, installs packages and starts the server.
-    echo   6. Open the panel, sign in, check your customers are all there.
-    echo   7. Settings - Rebuild Trial EXE; rebuild each customer's EXE ^(Build EXE^).
-    echo   8. Keep C:\StakBridgeServer_old until all is checked, then delete it.
+    echo UPDATING a server that already runs ^(same folder^):
+    echo   1. Put backup_server.bat from this package in the server's folder and double-click it.
+    echo      It stops the server and copies everything to StakBridge_BACKUP_date_time next to
+    echo      that folder. Go on only when it says BACKUP OK and lists all your customers.
+    echo   2. Paste the files of this package over the server's folder, replace all.
+    echo      Do not delete the old files first.
+    echo   3. Double-click copy_server_data.bat and press Enter: it puts the customers,
+    echo      keys, login, settings and built EXEs back from that backup.
+    echo   4. Right-click setup_server.bat - Run as administrator ^(not restart_server.bat:
+    echo      new versions can need new packages^). Answer y to keep the login and the email
+    echo      settings, press Enter to keep the port and the address.
+    echo   5. Open the panel and compare your customers with CUSTOMERS.txt in the backup.
+    echo   6. Settings - Rebuild Trial EXE. Then on the dashboard: Send a test to me, and
+    echo      Update all clients ^(builds each EXE and emails the download link^).
+    echo   7. Keep the backup private ^(it holds passwords and keys^).
     echo.
     echo Version 2 note: the server works the same. The difference is in the StakBridge.exe
     echo it builds: v2 EXEs can also take client accounts through the StakBridge EA.

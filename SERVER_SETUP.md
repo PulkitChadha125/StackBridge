@@ -136,10 +136,15 @@ On a customer's page you can also: revoke or reactivate them, reset or set their
 
 ## Updating the server later
 
-1. On your PC, double-click `make_server_package.bat` and choose the version.
-2. Copy the zip to the server and paste the `StakBridgeServer` folder over `C:\StakBridgeServer` (replace files).
-3. Double-click `restart_server.bat`.
-4. In **Settings**, click **Rebuild Trial EXE**, and rebuild customers' `.exe` files if the app changed.
+1. On your PC, double-click `make_server_package.bat` and choose the version. Copy the zip to the server and unzip it.
+2. Put `backup_server.bat` from the package in the server's folder and double-click it. It stops the server, copies the whole folder to `StakBridge_BACKUP_<date>_<time>` next to it, and lists every customer with their expiry date. Go on only when it says **BACKUP OK**.
+3. Paste the package's files over the server's folder and replace all. Don't delete the old files first.
+4. Double-click `copy_server_data.bat` and press Enter. It puts the server's data back from that backup.
+5. Right-click `setup_server.bat` → Run as administrator, and keep the existing answers. Don't use `restart_server.bat` here: a new version can need new packages.
+6. Compare the customers in the panel with `CUSTOMERS.txt` in the backup.
+7. In **Settings**, click **Rebuild Trial EXE**. Then on the dashboard: **Send a test to me**, and **Update all clients**.
+
+To go back: `stop_server.bat`, copy the backup's files over the server's folder, then `setup_server.bat` as administrator.
 
 The package never contains the server's database, login or keys, so pasting it cannot overwrite them. It does contain `email_defaults.env` (the default mailbox and its password), so keep the zip private.
 

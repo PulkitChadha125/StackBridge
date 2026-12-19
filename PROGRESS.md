@@ -6,23 +6,23 @@ history, newest first. Other files: [README.md](README.md) (what it is and how t
 [TESTING.md](TESTING.md) (testing by hand), [admin.md](admin.md) (panel reference). `PROGRESS_2026-11-13.md` has the details
 of 13 and 14 November; its newest part is only on the owner's PC.
 
-## Current state (17 December 2026, version 1.0.2)
+## Current state (19 December 2026, version 1.0.2)
 
 | What | State |
 | --- | --- |
 | Version | **1.0.2** in `stakbridge/__init__.py` and `packaging/version_info.txt` (change both together) |
-| Git | `main` has the WhatsApp work (b6e0316). Version 1.0.2 is on branch `client-update-emails`, **not merged into `main` yet** |
+| Git | Version 1.0.2 is merged into `main` on the owner's PC, **not pushed to GitHub yet** |
 | Server (VPS) | Still runs the older version. Nothing from December is installed there yet |
 | Customers | Still on 1.0.1 EXEs until the server is updated and "Update all clients" is pressed |
 | Automated tests | 434 pass (`run_tests.bat`) |
 | Version 2 (EA hub) | Separate branch `v2`, only on the owner's PC |
 
 ### Still to do
-**Paused on Thursday 17 December 2026, to continue on the weekend (19-20 December).** All testing of 1.0.2 is done and it is
-ready for the server. The branch `client-update-emails` is only on the owner's PC (not pushed). Next: the owner's OK to merge it
-into `main` and push, then step 1. Also open: the owner's decision on making the GitHub repository private (recommended).
+**19 December 2026:** merged into `main`, package made. New `backup_server.bat` (run on the server before an update). The owner
+updates the server in the same folder, then sends the emails. Open: push to GitHub, and the owner's decision on making the
+repository private (recommended).
 
-1. Merge into `main`, run `make_server_package.bat` (it packs the **committed** version), update the server (below).
+1. Update the server with the package (below).
 2. First use on the real server: press **Send a test to me** before **Update all clients**. Real email sending of the update
    email has not been tried yet (the tests captured the emails instead of sending them).
 3. From November, still open: time `confirm_gone` on a real MT5 (`tools/memtest/mt5_confirm_cost.py`), a master re-login
@@ -30,8 +30,9 @@ into `main` and push, then step 1. Also open: the owner's decision on making the
 
 ### How to release a new version to customers
 1. Raise the version in both files above, commit, merge into `main`.
-2. `make_server_package.bat`, copy the zip to the server, follow its START_HERE.txt (`copy_server_data.bat` brings the old
-   server's data along, then `setup_server.bat` as administrator).
+2. `make_server_package.bat`, copy the zip to the server, follow its START_HERE.txt: `backup_server.bat`, paste the new files over
+   the server's folder, `copy_server_data.bat` (Enter = that backup), `setup_server.bat` as administrator (not `restart_server.bat`:
+   new packages may be needed, for example `segno` for the WhatsApp QR code).
 3. Open the panel. At the top: write what's new, press **Send a test to me**, check the email, press **Update all clients**.
 4. The status at the top and the App Version column show who was emailed, who updated and who failed. Pressing the button again
    only does the ones that are left, so nobody gets the same email twice.
@@ -44,6 +45,15 @@ The version number **must** go up: the panel compares it with what each customer
 - The licence server's database uses WAL: `superadmin.db`, `-wal` and `-shm` belong together. Copy them only while the server
   is stopped.
 - The GitHub repository is public: no server paths, passwords or customer details in any committed file.
+
+## 19 December 2026: backup before a server update
+
+- New `backup_server.bat`: stops the server, copies its whole folder (without `.venv`) to `StakBridge_BACKUP_<date>_<time>` next to
+  it, compares the copied database with the original and lists the customers with their expiry dates (`CUSTOMERS.txt`).
+- `copy_server_data.bat`: Enter now takes that backup; removes a leftover `superadmin.db-wal`/`-shm` before restoring; only this
+  server's process counts as "still running", not another product's panel.
+- Rehearsed with the November version and made-up customers: backup, paste over, restore, open with 1.0.2: no difference in any
+  record. Not tried yet: `setup_server.bat` and the stop step on the real server in this flow.
 
 ## 17 December 2026: update emails, status on the dashboard, two slow spots fixed (version 1.0.2)
 

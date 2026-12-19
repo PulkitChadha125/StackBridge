@@ -4,7 +4,8 @@ REM  Copies the licence server's own data from the OLD server folder into this
 REM  (new) one, after an update. Run it from the NEW folder.
 REM
 REM  Usage:  copy_server_data.bat  [old folder]
-REM          Without an argument it asks; Enter = this folder's name + "_old",
+REM          Without an argument it asks; Enter = the newest backup made here by
+REM          backup_server.bat, otherwise this folder's name + "_old",
 REM          e.g. C:\StakBridgeServer_old next to C:\StakBridgeServer.
 REM
 REM  What it copies (nothing else - the program files stay the new ones):
@@ -29,6 +30,7 @@ if "%NEW:~-1%"=="\" set "NEW=%NEW:~0,-1%"
 set "OLD=%~1"
 if not defined OLD (
     set "DEFAULT=%NEW%_old"
+    if exist "%NEW%\LAST_BACKUP.txt" set /p DEFAULT=<"%NEW%\LAST_BACKUP.txt"
     echo.
     echo Copy the server data FROM which old folder?
     set /p "OLD=Old folder [!DEFAULT!]: "
@@ -50,9 +52,11 @@ if not exist "%OLD%\superadmin_panel\keys\" (
     if /i not "!GO!"=="y" goto :fail
 )
 
-tasklist /fi "imagename eq waitress-serve.exe" 2>nul | find /i "waitress-serve.exe" >nul
-if not errorlevel 1 (
-    echo The licence server is still running. Run stop_server.bat in the OLD folder first, then run this again.
+REM Only this server counts (old or new folder), not another product's panel on the same PC.
+set "PSModulePath="
+powershell -NoProfile -Command "$d=@(($env:OLD+'\'),($env:NEW+'\')); if (Get-CimInstance Win32_Process -Filter \"Name='waitress-serve.exe'\" | Where-Object { $p=$_.ExecutablePath; -not $p -or ($d | Where-Object { $p.StartsWith($_, 'OrdinalIgnoreCase') }) }) { exit 1 }"
+if errorlevel 1 (
+    echo The licence server is still running. Run stop_server.bat first, then run this again.
     goto :fail
 )
 
@@ -71,6 +75,8 @@ for %%F in (server_settings.env superadmin_panel\superadmin_config.json superadm
     )
 )
 
+REM A leftover -wal/-shm of this folder's database must not be mixed with the copied one.
+if exist "%OLD%\superadmin_panel\superadmin.db" del /q "%NEW%\superadmin_panel\superadmin.db-wal" "%NEW%\superadmin_panel\superadmin.db-shm" 2>nul
 set "FOUND_DB="
 for %%F in ("%OLD%\superadmin_panel\*.db*") do (
     copy /y "%%F" "%NEW%\superadmin_panel\" >nul || set "ERR=1"
